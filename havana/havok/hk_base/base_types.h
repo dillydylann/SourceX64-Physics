@@ -92,7 +92,9 @@ typedef unsigned int		uintp;
 
 #if defined(__GNUC__)
 #	define HK_HAVE_PRAGMA_INTERFACE
-#	include <x86intrin.h>
+#	if defined(__i386__) || defined(__x86_64__)
+#		include <x86intrin.h>
+#	endif
 	typedef signed long long	hk_int64;
 	typedef unsigned long long	hk_uint64;
 #elif defined(WIN32)

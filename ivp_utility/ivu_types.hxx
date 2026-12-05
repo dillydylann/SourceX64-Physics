@@ -235,6 +235,9 @@ enum IVP_RETURN_TYPE {
 
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#	include <malloc.h>	// alloca, only pulled in indirectly by the SSE intrinsic headers on x86/x64
+#endif
 
 	char * IVP_CDECL p_calloc(int nelem,int size);
 	void * IVP_CDECL p_realloc(void* memblock, int size);
