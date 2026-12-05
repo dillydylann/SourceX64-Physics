@@ -82,11 +82,59 @@ int hk_Breakable_Constraint::get_vmq_storage_size()
 
 struct BreakableConstraintHelper
 {
-	BreakableConstraintHelper( hk_Rigid_Body* b )
-		:	m_core(b->get_rigid_body_core()),
+	BreakableConstraintHelper( hk_Rigid_Body* b, hk_real mass_scale )
+		:	m_body(b),
+			m_core(b->get_rigid_body_core()),
 			m_old_lin_vel(m_core->_get_linear_velocity()),
-			m_old_ang_vel(m_core->_get_spin())
+			m_old_ang_vel(m_core->_get_spin()),
+			m_mass_scale(mass_scale)
 	{
+		if ( m_mass_scale <= 0.0f || m_mass_scale == 1.0f || !is_movable() )
+		{
+			m_mass_scale = 1.0f;
+			return;
+		}
+
+		// scale the mass of the body while the constraint is solved
+		hk_Diagonal_Matrix &inertia = m_core->_get_body_inertia();
+		hk_Diagonal_Matrix &inv_inertia = m_core->_get_inv_body_inertia();
+		m_old_inertia = inertia;
+		m_old_inv_inertia = inv_inertia;
+
+		hk_real scale = m_mass_scale;
+		hk_real mass = scale * inertia.w;
+		if ( mass > 10000.0f )
+		{
+			scale = 10000.0f / inertia.w;
+			mass = inertia.w * scale;
+		}
+		hk_real inv_scale = 1.0f / scale;
+
+		inertia.x *= scale;
+		inertia.y *= scale;
+		inertia.z *= scale;
+		inertia.w = mass;
+
+		inv_inertia.x *= inv_scale;
+		inv_inertia.y *= inv_scale;
+		inv_inertia.z *= inv_scale;
+		inv_inertia.w *= inv_scale;
+	}
+
+	~BreakableConstraintHelper()
+	{
+		if ( m_mass_scale != 1.0f && m_mass_scale > 0.0f )
+		{
+			// restore the original mass
+			m_core->_get_body_inertia() = m_old_inertia;
+			m_core->_get_inv_body_inertia() = m_old_inv_inertia;
+		}
+	}
+
+	bool is_movable()
+	{
+		IVP_Core *core = m_body->get_core();
+		return !core->physical_unmoveable && !core->pinned;
 	}
 
 	bool breaks( hk_real linear_limit, hk_real angular_limit )
@@ -113,13 +161,20 @@ struct BreakableConstraintHelper
 	void UnapplyConstraint()
 	{
 		// restore old values on break
-		m_core->_get_linear_velocity() = m_old_lin_vel;
-		m_core->_get_spin() = m_old_ang_vel;
+		if ( is_movable() )
+		{
+			m_core->_get_linear_velocity() = m_old_lin_vel;
+			m_core->_get_spin() = m_old_ang_vel;
+		}
 	}
 
+	hk_Rigid_Body* m_body;
 	hk_Rigid_Body_Core* m_core;
 	hk_Vector3 m_old_lin_vel;
 	hk_Vector3 m_old_ang_vel;
+	hk_real m_mass_scale;
+	hk_Diagonal_Matrix m_old_inertia;
+	hk_Diagonal_Matrix m_old_inv_inertia;
 };
 
 
@@ -141,13 +196,9 @@ void hk_Breakable_Constraint::FireEventIfBroken()
 
 int	hk_Breakable_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
 {
-	/*
-	 * TODO(crack); this is highly outdated and needs to handle linear and angular body mass constraints..
-	 */
-	//HK_ASSERT(0 && "Incomplete implementation");
 	m_is_broken = false;
-	BreakableConstraintHelper ss0( get_rigid_body(0) );
-	BreakableConstraintHelper ss1( get_rigid_body(1) );
+	BreakableConstraintHelper ss0( get_rigid_body(0), m_bodyMassScale[0] );
+	BreakableConstraintHelper ss1( get_rigid_body(1), m_bodyMassScale[1] );
 	
 	m_real_constraint->setup_and_step_constraint(pi, mem, tau_factor, damp_factor);
 
@@ -166,14 +217,10 @@ int	hk_Breakable_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *m
 
 void hk_Breakable_Constraint::step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
 {
-	/*
-	 * TODO(crack); this is highly outdated and needs to handle linear and angular body mass constraints..
-	 */
-	//HK_ASSERT(0 && "Incomplete implementation");
 	//if( m_is_broken == false )
 	{
-		BreakableConstraintHelper ss0( get_rigid_body(0) );
-		BreakableConstraintHelper ss1( get_rigid_body(1) );
+		BreakableConstraintHelper ss0( get_rigid_body(0), m_bodyMassScale[0] );
+		BreakableConstraintHelper ss1( get_rigid_body(1), m_bodyMassScale[1] );
 
 		m_real_constraint->step_constraint(pi,mem,tau_factor,damp_factor);
 
