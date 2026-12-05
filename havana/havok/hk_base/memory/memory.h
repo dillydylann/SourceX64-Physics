@@ -126,7 +126,6 @@ class hk_Memory
 		static inline void* memset(void* dest, hk_uchar val, hk_int32 size);
 
 	private:
-		void* allocate_real(int size);
 		inline int size_to_row(int size);
 
 	protected:

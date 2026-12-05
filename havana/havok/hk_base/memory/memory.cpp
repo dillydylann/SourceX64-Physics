@@ -71,61 +71,6 @@ hk_Memory::~hk_Memory()
 
 
 
-void *hk_Memory::allocate_real( int size )
-{
-	if ( size > HK_MEMORY_MAX_SIZE_SMALL_BLOCK)
-	{
-#ifdef HK_CHECK
-		hk_Console::get_instance()->printf("big block allocated size %i\n", size );
-#endif
-		return hk_Memory::aligned_malloc( size, HK_MEMORY_CACHE_ALIGNMENT);
-	}
-
-
-	int row = m_size_to_row[ size ];
-	size = m_row_to_size[ row ];
-
-	int allocated_size = size;
-	void *result;
-
-	// allocate first block
-	if ( size + m_used_end > m_memory_end)
-	{
-#ifdef HK_CHECK
-		hk_Console::get_instance()->printf("running out of space: block size %i\n", size );
-#endif
-		hk_Memory_Block *b = (hk_Memory_Block *)hk_Memory::aligned_malloc( sizeof(hk_Memory_Block) + HK_MEMORY_EXTRA_BLOCK_SIZE, HK_MEMORY_CACHE_ALIGNMENT );
-
-		b->m_next = m_allocated_memory_blocks;
-		m_allocated_memory_blocks = b;
-		m_memory_start = (char *)(b+1);
-		m_used_end = m_memory_start;
-		m_memory_end = m_used_end + HK_MEMORY_EXTRA_BLOCK_SIZE;
-	}
-
-	result = (void *)m_used_end;
-	hk_Memory_Elem *el = (hk_Memory_Elem *) m_used_end;
-	el->m_magic = 0;
-	m_used_end += size;
-
-	// allocate rest to get make sure the alignment is ok
-	int biu = m_blocks_in_use[row];
-	while ( allocated_size < 256 )
-	{
-		if ( size + m_used_end < m_memory_end){
-			hk_Memory_Elem *el = (hk_Memory_Elem *) m_used_end;
-			el->m_magic = 0;
-			this->deallocate( m_used_end, size, HK_MEMORY_CLASS_DUMMY );
-			m_used_end += size;
-		}else{
-			break;
-		}		
-		allocated_size += size;
-	}
-	m_blocks_in_use[row] = biu;
-	return result;
-}
-
 void* hk_Memory::allocate(int size, hk_MEMORY_CLASS cl)
 {
 #ifdef HK_MEMORY_ENABLE_STATISTICS 
@@ -145,18 +90,10 @@ void* hk_Memory::allocate(int size, hk_MEMORY_CLASS cl)
 	x->m_magic = hk_Memory_With_Size::MAGIC_MEMORY_WITH_SIZE;
 	return (void *)(x+1);
 #else
-
-	if ( size <= HK_MEMORY_MAX_SIZE_SMALL_BLOCK){
-		int row = m_size_to_row[size];
-		m_blocks_in_use[row]++;
-		hk_Memory_Elem *n = m_free_list[row];
-		if ( n ){
-			m_free_list[row] = n->m_next;
-			n->m_magic = 0;
-			return (void *)n;
-		}
-	}
-	return allocate_real( size );
+	// Like the original vphysics, bypass the small block pool and use the system allocator.
+	// The pool's free list header (hk_Memory_Elem) is 16 bytes on 64-bit, so freeing
+	// a block from the 8 byte row overwrote the next block.
+	return ::malloc( size );
 #endif
 }
 
@@ -177,17 +114,7 @@ void hk_Memory::deallocate(void* p, int size, hk_MEMORY_CLASS cl)
 		this->aligned_free( x );
 	}
 #else
-	if ( size <= HK_MEMORY_MAX_SIZE_SMALL_BLOCK ){
-		hk_Memory_Elem *me = (hk_Memory_Elem *)p;
-		int row = m_size_to_row[size];
-		m_blocks_in_use[row]--;
-		me->m_next = m_free_list[row];
-		HK_ASSERT( me->m_magic != HK_MEMORY_MAGIC_NUMBER);
-		me->m_magic = HK_MEMORY_MAGIC_NUMBER;
-		m_free_list[row] = me;
-	}else{
-		hk_Memory::aligned_free((char *)p);
-	}
+	::free( p );
 #endif
 }
 
