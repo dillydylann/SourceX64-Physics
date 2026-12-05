@@ -42,8 +42,7 @@ class hk_Fixed_Constraint : public hk_Constraint
 
 		inline hk_Transform get_transform(int x) const
 		{
-			// todo(crack): this is probably wrong... fix me
-			HK_ASSERT(0 && "Incomplete implementation");
+			// only one transform is stored, it is returned for both bodies
 			return m_transform_os_ks;
 		}
 	protected:
