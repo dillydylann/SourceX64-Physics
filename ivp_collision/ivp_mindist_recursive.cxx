@@ -14,6 +14,11 @@
 #include <ivp_phantom.hxx>
 #include <ivp_range_manager.hxx>
 
+// ledges without a ledgetree node (e.g. virtual mesh hulls) are treated as huge, so they get split first
+static inline IVP_FLOAT ivp_get_ledgetree_node_radius( const IVP_Compact_Ledgetree_Node *node ){
+    return node ? node->radius : 1e15f;
+}
+
 void IVP_Mindist_Recursive::mindist_rescue_push(){
     // will be solved later
 }
@@ -78,7 +83,7 @@ void IVP_Mindist_Recursive::do_impact(){
 		
 		const IVP_Compact_Ledgetree_Node *n0 = l0->get_ledgetree_node();
 		const IVP_Compact_Ledgetree_Node *n1 = l1->get_ledgetree_node();
-		if ( n0->radius > n1->radius){
+		if ( ivp_get_ledgetree_node_radius(n0) > ivp_get_ledgetree_node_radius(n1) ){
 		    recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
 		}else{
 		    recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
@@ -139,13 +144,7 @@ void IVP_Mindist_Recursive::exact_mindist_went_invalid(IVP_Mindist_Manager *mm){
     }else{
 	const IVP_Compact_Ledgetree_Node *n0 = l0->get_ledgetree_node();
 	const IVP_Compact_Ledgetree_Node *n1 = l1->get_ledgetree_node();
-#ifdef PLATFORM_64BITS
-	// HACK HACK!!! Sometimes n1 gets screwed up :(
-	if ( !n1 || ((uintp)n1 == 0x100000000) )
-		recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-	else
-#endif
-	if ( n0->radius > n1->radius){
+	if ( ivp_get_ledgetree_node_radius(n0) > ivp_get_ledgetree_node_radius(n1) ){
 	    recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
 	}else{
 	    recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;

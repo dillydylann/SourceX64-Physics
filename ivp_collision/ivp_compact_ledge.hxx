@@ -162,7 +162,8 @@ public:
     inline IVP_BOOL is_terminal() const { return (IVP_BOOL)(has_chilren_flag == 0); };
 
     // get corresponding ledge tree node for recursive compace ledges only ( no grids )
-    inline const IVP_Compact_Ledgetree_Node *get_ledgetree_node() const { IVP_ASSERT( !is_terminal() ); return ( IVP_Compact_Ledgetree_Node *)( ((char *)this) + ledgetree_node_offset); };
+    // returns NULL if the ledge has no ledgetree node (offset 0, e.g. virtual mesh hulls)
+    inline const IVP_Compact_Ledgetree_Node *get_ledgetree_node() const { IVP_ASSERT( !is_terminal() ); if ( ledgetree_node_offset == 0 ) return NULL; return ( IVP_Compact_Ledgetree_Node *)( ((char *)this) + ledgetree_node_offset); };
     
     inline int get_n_triangles() const { return n_triangles; };
     
