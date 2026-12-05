@@ -63,8 +63,8 @@ void IVP_Anomaly_Manager::max_angular_velocity_exceeded(IVP_Anomaly_Limits *al, 
     angular_velocity_in_out->mult(0.9f * max_rot_speed / IVP_Inline_Math::ivp_sqrtf(square_rot_speed));
 }
 
-void IVP_Anomaly_Manager::solve_inter_penetration_simple( IVP_Real_Object *obj0, IVP_Real_Object *obj1){
-        IVP_Environment *env = obj0->get_environment();
+void IVP_Anomaly_Manager::solve_inter_penetration_simple( IVP_Real_Object *obj0, IVP_Real_Object *obj1, IVP_DOUBLE speed_change){
+    IVP_Environment *env = obj0->get_environment();
     IVP_DOUBLE d_time = env->get_delta_PSI_time();
     IVP_Core *core0 = obj0->get_core();
     IVP_Core *core1 = obj1->get_core();
@@ -81,19 +81,26 @@ void IVP_Anomaly_Manager::solve_inter_penetration_simple( IVP_Real_Object *obj0,
 		vec01.set( 1, 0, 0 );
 	}
 
-    IVP_DOUBLE speed_change = get_push_speed_penetration( obj0, obj1);
-
     if(IVP_MTIS_SIMULATED(core0->movement_state) && !core0->pinned){
+	// push with the smaller of both masses (a pinned partner has no usable mass)
+	IVP_FLOAT mass = core0->get_mass();
+	if ( !core1->pinned && core1->get_mass() < mass ){
+	    mass = core1->get_mass();
+	}
 	IVP_U_Float_Point p0;
-	p0.set_multiple(&vec01, -speed_change * core0->get_mass());
+	p0.set_multiple(&vec01, -( mass * speed_change ) );
 	obj0->async_push_object_ws(&m_world_f_core0->vv, &p0);
 	IVP_U_Float_Point rot_speed_object(-d_time,0,0);
 	obj0->async_add_rot_speed_object_cs( &rot_speed_object);
     }
 		
     if(IVP_MTIS_SIMULATED(core1->movement_state) && !core1->pinned){
+	IVP_FLOAT mass = core1->get_mass();
+	if ( !core0->pinned && core0->get_mass() < mass ){
+	    mass = core0->get_mass();
+	}
 	IVP_U_Float_Point p1;
-	p1.set_multiple(&vec01, speed_change * core1->get_mass());
+	p1.set_multiple(&vec01, mass * speed_change );
 	obj1->async_push_object_ws(&m_world_f_core0->vv, &p1);
 	IVP_U_Float_Point rot_speed_object(d_time,0,0);
 	obj1->async_add_rot_speed_object_cs( &rot_speed_object);
@@ -110,38 +117,32 @@ void IVP_Anomaly_Manager::solve_inter_penetration_simple( IVP_Real_Object *obj0,
     }
 }
 
-// TODO(nillerusr) in the decompiler output, this function is different, but this should not affect the result
 void IVP_Anomaly_Manager::inter_penetration(IVP_Mindist *mindist, IVP_Real_Object *obj0, IVP_Real_Object *obj1, IVP_DOUBLE speedChange){
-	
 	IVP_Real_Object *my_objects[2];
 	my_objects[0]=obj0;
 	my_objects[1]=obj1;
 	int swapped=0;
-	
-	
+
 	if( obj1->get_core()->physical_unmoveable ) {
 		swapped=1;
 	}
 
-	if( !my_objects[swapped]->get_core()->physical_unmoveable ) {
-		solve_inter_penetration_simple( obj0,obj1 );
-		return;
-	}
- 
-	//solve_inter_penetration_simple( obj0, obj1 );
-	//return;
-
-#if 1
-	if( mindist->synapse[swapped].get_status() > IVP_ST_TRIANGLE ) {
-	    solve_inter_penetration_simple( obj0, obj1 );
+	if( !my_objects[swapped]->get_core()->physical_unmoveable ||
+	    mindist->synapse[swapped].get_status() > IVP_ST_TRIANGLE ) {
+		solve_inter_penetration_simple( obj0, obj1, speedChange );
 		return;
 	}
 
 	// now my_objects[swapped] is unmoveable and has a polygonal ledge
 	IVP_Real_Object *moving_obj=my_objects[1-swapped];
+	IVP_Core *moving_core=moving_obj->get_core();
+	if( !IVP_MTIS_SIMULATED(moving_core->movement_state) ) {
+		return;
+	}
+
 	IVP_U_Point world_pos_moving;
 	const IVP_U_Matrix *world_mat;
-	world_mat=moving_obj->get_core()->get_m_world_f_core_PSI();
+	world_mat=moving_core->get_m_world_f_core_PSI();
 	world_pos_moving.set( &world_mat->vv );
 	
 	IVP_Cache_Object *unmovable_cache=my_objects[swapped]->get_cache_object_no_lock();
@@ -151,7 +152,7 @@ void IVP_Anomaly_Manager::inter_penetration(IVP_Mindist *mindist, IVP_Real_Objec
 	const IVP_Compact_Ledge *my_compact_ledge=mindist->synapse[swapped].get_ledge();
 	const IVP_Compact_Triangle *my_compact_triangle=my_compact_ledge->get_first_triangle();
 
-    IVP_U_Point push_direction;   //direction to push movable object
+	IVP_U_Point push_direction;   //direction to push movable object
 	push_direction.set(1.0f,0.0f,0.0f); 
 	IVP_DOUBLE biggest_dist= -P_DOUBLE_MAX;
 
@@ -177,25 +178,22 @@ void IVP_Anomaly_Manager::inter_penetration(IVP_Mindist *mindist, IVP_Real_Objec
 	IVP_U_Point world_push_dir;
 	unmovable_cache->m_world_f_object.vmult3( &push_direction, &world_push_dir );
 
-    IVP_U_Float_Point world_push_vec;
+	IVP_U_Float_Point world_push_vec;
 	world_push_vec.set(&world_push_dir);
 
-    IVP_DOUBLE speed_change = get_push_speed_penetration( obj0, obj1);
-
-	IVP_Core *moving_core=moving_obj->get_core();
-    if(IVP_MTIS_SIMULATED(moving_core->movement_state)){
-		world_push_vec.mult( speed_change );
+	// only push if the object isn't already moving out fast enough
+	IVP_U_Float_Point current_speed;
+	current_speed.add( &moving_core->speed_change, &moving_core->delta_world_f_core_psis );
+	if ( current_speed.dot_product( &world_push_vec ) < speedChange * 0.1f ) {
+		world_push_vec.mult( speedChange );
 		moving_obj->async_add_speed_object_ws( &world_push_vec );
-    }
-
-#endif
+	}
 }
 
 IVP_FLOAT IVP_Anomaly_Manager::get_push_speed_penetration( IVP_Real_Object *obj0, IVP_Real_Object *obj1) {
-	IVP_DOUBLE d_time=obj0->get_environment()->get_delta_PSI_time();
-    IVP_DOUBLE grav = obj0->get_environment()->get_gravity()->real_length();
-    IVP_DOUBLE speed_change = (grav*2.0f) * d_time;
-	return speed_change;
+	IVP_FLOAT d_time = obj0->get_environment()->get_delta_PSI_time();
+	IVP_DOUBLE grav = obj0->get_environment()->get_gravity()->real_length();
+	return d_time * 4.0 * grav;
 }
 
 IVP_BOOL IVP_Anomaly_Manager::max_collisions_exceeded_check_freezing(IVP_Anomaly_Limits *, IVP_Core *core){

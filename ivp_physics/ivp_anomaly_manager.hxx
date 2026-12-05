@@ -59,12 +59,12 @@ public:
 
     virtual void environment_will_be_deleted(IVP_Environment *);
 
-	// to solve penetration we push objects with 2* force of gravity
+	// to solve penetration we push objects with 4* force of gravity
 	// there might be situation in that this is not necessary 
 	//  -> derive from IVP_Anomaly_Manager and have different implementation
     virtual IVP_FLOAT get_push_speed_penetration( IVP_Real_Object *, IVP_Real_Object *);
 
-	void solve_inter_penetration_simple( IVP_Real_Object *, IVP_Real_Object *); //push mass centers in opposite directions
+	void solve_inter_penetration_simple( IVP_Real_Object *, IVP_Real_Object *, IVP_DOUBLE speed_change); //push mass centers in opposite directions
 
     IVP_Anomaly_Manager(IVP_BOOL delete_this_if_env_is_deleted = IVP_TRUE);
     virtual ~IVP_Anomaly_Manager();
