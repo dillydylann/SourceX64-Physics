@@ -869,7 +869,11 @@ void IVP_Real_Object::init_object_core(IVP_Environment *i_environment, const IVP
     }
 
     if( templ->auto_check_rot_inertia != 0.0f ) {
-        IVP_FLOAT min_inertia_value = rot_inertia.real_length() * templ->auto_check_rot_inertia;
+        // Square in double: very large inertias (e.g. the player's) overflow a float and became infinite on x64.
+        IVP_DOUBLE ri_len = IVP_Inline_Math::sqrtd( (IVP_DOUBLE)rot_inertia.k[0] * rot_inertia.k[0] +
+                                                    (IVP_DOUBLE)rot_inertia.k[1] * rot_inertia.k[1] +
+                                                    (IVP_DOUBLE)rot_inertia.k[2] * rot_inertia.k[2] );
+        IVP_FLOAT min_inertia_value = (IVP_FLOAT)( ri_len * templ->auto_check_rot_inertia );
 	int hh;
         for(hh=0;hh<3;hh++) {
 	    if(rot_inertia.k[hh]<min_inertia_value) {
