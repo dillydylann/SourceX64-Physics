@@ -108,8 +108,10 @@ IVP_U_MINLIST_INDEX IVP_U_Min_List::add(void *elem, IVP_U_MINLIST_FIXED_POINT va
 	e->long_next = IVP_U_MINLIST_LONG_UNUSED;
 #endif
 	
-	if ( value <= min_value )
-	{  
+	// an empty list must always take this path, even if value is above IVP_U_MINLIST_MAXVALUE,
+	// otherwise the code below walks from first_element == IVP_U_MINLIST_UNUSED and writes out of bounds
+	if ( first_element == IVP_U_MINLIST_UNUSED || value <= min_value )
+	{
 		// quick insert first element
 		min_value = value;
 		e->next = first_element;
