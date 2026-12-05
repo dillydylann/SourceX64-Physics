@@ -75,10 +75,9 @@ void hk_Ragdoll_Constraint::init_ragdoll_constraint(const hk_Ragdoll_Constraint_
 	m_axisMap[1] = bp->m_axisMap[1];
 	m_axisMap[2] = bp->m_axisMap[2];
 
-	const hk_real factor = (sys) ? sys->get_epsilon() : 1.0f;
 	for(int i=0; i<3; i++)
 	{
-		m_limits[i].init_angular_limit(bp->m_limits[i], factor);
+		m_limits[i].init_angular_limit(bp->m_limits[i]);
 	}
 
 	// check for unsymmetric cone limits
@@ -104,9 +103,24 @@ void hk_Ragdoll_Constraint::write_to_blueprint( hk_Ragdoll_Constraint_BP *bp )
 {
 	bp->m_transform_os_ks[0] = m_transform_os_ks[0];
 	bp->m_transform_os_ks[1] = m_transform_os_ks[1];
+
+	// undo the axis remapping done by the blueprint builder
+	bp->m_transform_os_ks[0].get_column(m_axisMap[0]) = m_transform_os_ks[0].get_column(0);
+	bp->m_transform_os_ks[1].get_column(m_axisMap[0]) = m_transform_os_ks[1].get_column(0);
+
+	bp->m_transform_os_ks[0].get_column(m_axisMap[2]) = m_transform_os_ks[0].get_column(1);
+	bp->m_transform_os_ks[1].get_column(m_axisMap[2]) = m_transform_os_ks[1].get_column(1);
+
+	bp->m_transform_os_ks[0].get_column(m_axisMap[1]) = m_transform_os_ks[0].get_column(2);
+	bp->m_transform_os_ks[1].get_column(m_axisMap[1]) = m_transform_os_ks[1].get_column(2);
+
 	bp->m_limits[0] = m_inputLimits[0];
 	bp->m_limits[1] = m_inputLimits[1];
 	bp->m_limits[2] = m_inputLimits[2];
+
+	// the blueprint builder stores the twist limits negated
+	bp->m_limits[HK_LIMIT_TWIST].m_limit_min = -m_inputLimits[HK_LIMIT_TWIST].m_limit_max;
+	bp->m_limits[HK_LIMIT_TWIST].m_limit_max = -m_inputLimits[HK_LIMIT_TWIST].m_limit_min;
 	bp->m_strength = m_strength;
 	bp->m_tau = m_tau;
 	bp->m_constrainTranslation = m_constrainTranslation;
@@ -267,7 +281,7 @@ int	hk_Ragdoll_Constraint::setup_and_step_constraint(
 
 		hk_Vector3 delta_dist_3;
 		delta_dist_3.set_mul( tau_factor * m_tau * pi.get_inv_delta_time(), dir );
-		delta_dist_3.add_mul( -0.0f * m_strength * strength_factor, *(const hk_Vector3 *)approaching_velocity );
+		delta_dist_3.add_mul( -1.0f * m_strength * strength_factor, *(const hk_Vector3 *)approaching_velocity );
 
 		hk_Fixed_Dense_Matrix<3>& mass_matrix = query_engine.get_vmq_storage().get_fixed_dense_matrix();
 

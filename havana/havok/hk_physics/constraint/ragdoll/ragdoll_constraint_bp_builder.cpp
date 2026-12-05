@@ -76,9 +76,15 @@ hk_result hk_Ragdoll_Constraint_BP_Builder::initialize_from_limited_ball_socket_
 			r.m_transform_os_ks[1].get_column(2) = m1.get_column( axis );
 
 			if( limit_diff[axis] > HK_PI && limit_diff[axis] < HK_PI*2.f )
-				limit_diff[axis] = HK_PI;
-
-			r.m_limits[ HK_LIMIT_CONE ].set_limits( -limit_diff[axis] * 0.5f, limit_diff[axis] * 0.5f);
+			{
+				r.m_limits[ HK_LIMIT_CONE ].set_limits( -HK_PI * 0.5f, HK_PI * 0.5f);
+			}
+			else
+			{
+				hk_real half_diff = limit_diff[axis] * 0.5f;
+				r.m_limits[ HK_LIMIT_CONE ].set_limits( -half_diff, half_diff);
+				r.m_limits[ HK_LIMIT_CONE ].m_limit_is_enabled = ( hk_Math::fabs( HK_PI - half_diff ) > 0.0001f );
+			}
 
 			r.m_axisMap[0] = naxis;
 			r.m_axisMap[1] = axis;
@@ -164,9 +170,22 @@ hk_result hk_Ragdoll_Constraint_BP_Builder::initialize_from_limited_ball_socket_
 				r.m_transform_os_ks[0].get_column(2) = m0.get_column( u_axis );
 				r.m_transform_os_ks[1].get_column(2) = m1.get_column( u_axis );
 
-				r.m_limits[ HK_LIMIT_TWIST ].set_limits( bp->m_angular_limits[axis_of_min_inertia].m_min, bp->m_angular_limits[axis_of_min_inertia].m_max );
-				r.m_limits[ HK_LIMIT_CONE ]. set_limits( - limit_diff[u_axis] * 0.5f, limit_diff[u_axis] * 0.5f);
-				r.m_limits[ HK_LIMIT_PLANES].set_limits( bp->m_angular_limits[l_axis].m_min, bp->m_angular_limits[l_axis].m_max );
+				// the twist is measured in the opposite direction
+				const hk_real twist_min = bp->m_angular_limits[axis_of_min_inertia].m_min;
+				const hk_real twist_max = bp->m_angular_limits[axis_of_min_inertia].m_max;
+				r.m_limits[ HK_LIMIT_TWIST ].set_limits( -twist_max, -twist_min );
+				r.m_limits[ HK_LIMIT_TWIST ].m_limit_is_enabled =
+					( hk_Math::fabs( HK_PI - twist_max ) > 0.0001f || hk_Math::fabs( -twist_min - HK_PI ) > 0.0001f );
+
+				const hk_real cone_half = limit_diff[u_axis] * 0.5f;
+				r.m_limits[ HK_LIMIT_CONE ]. set_limits( -cone_half, cone_half );
+				r.m_limits[ HK_LIMIT_CONE ].m_limit_is_enabled = ( hk_Math::fabs( HK_PI - cone_half ) > 0.0001f );
+
+				const hk_real plane_min = bp->m_angular_limits[l_axis].m_min;
+				const hk_real plane_max = bp->m_angular_limits[l_axis].m_max;
+				r.m_limits[ HK_LIMIT_PLANES].set_limits( plane_min, plane_max );
+				r.m_limits[ HK_LIMIT_PLANES].m_limit_is_enabled =
+					( hk_Math::fabs( plane_min + HK_PI ) > 0.0001f || hk_Math::fabs( plane_max - HK_PI ) > 0.0001f );
 
 				r.m_axisMap[0] = axis_of_min_inertia;
 				r.m_axisMap[1] = u_axis;
