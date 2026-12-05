@@ -50,7 +50,7 @@
 
 IVP_Mindist_Settings ivp_mindist_settings;
 
-void IVP_Mindist_Settings::set_collision_tolerance(IVP_DOUBLE t){
+void IVP_Mindist_Settings::set_collision_tolerance(IVP_DOUBLE t, IVP_DOUBLE gravity_length){
     real_coll_dist =                         0.1f * t;
     
     min_coll_dists = real_coll_dist        + 0.9f * t;
@@ -63,7 +63,7 @@ void IVP_Mindist_Settings::set_collision_tolerance(IVP_DOUBLE t){
 
     keeper_dist = friction_dist + 0.3f * t;
 
-    speed_after_keeper_dist = IVP_Inline_Math::ivp_sqrtf( 2.0f * (keeper_dist - min_coll_dists) * 9.81f ); //speed when falling down from keeper dist to coll dist
+    speed_after_keeper_dist = IVP_Inline_Math::ivp_sqrtf( 2.0f * (keeper_dist - min_coll_dists) * gravity_length ); //speed when falling down from keeper dist to coll dist
     distance_keepers_safety = 0.01f * t; 			//safety gap, when surpassed, mindist doesnt appear in complex
     max_distance_for_friction = friction_dist + 2.5f * t;
     max_distance_for_impact_system = friction_dist + 20.0f * t;

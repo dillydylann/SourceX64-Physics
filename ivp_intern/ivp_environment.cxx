@@ -513,20 +513,8 @@ void IVP_Environment::delete_draw_vector_debug(){
 
 void IVP_Environment::force_psi_on_next_simulation()
 {
-    /*IVP_Time_Manager* v2; // esi
-    double v3; // ST0C_8
-    unsigned int* v4; // edi
-    long double v5; // xmm0_8
-
-    v2 = this->time_manager;
-    LODWORD(v3) = LODWORD(this->current_time.get_seconds());
-    v4 = (unsigned int*)v2->psi_event;
-    HIDWORD(v3) = HIDWORD(this->current_time.get_seconds());
-    v5 = v3 - time_manager->base_time.get_seconds();
-    time_manager->min_hash->remove_minlist_elem(v4[1]);
-    v4[1] = time_manager->min_hash->add(v4, v5);*/
-
-    IVP_ASSERT(0 && "Unimplemented");
+    // reschedule the PSI event to the current time so it is executed at the next simulation step
+    time_manager->update_event( time_manager->psi_event, current_time );
 }
 
 IVP_Polygon *IVP_Environment::create_polygon(IVP_SurfaceManager *vic, const IVP_Template_Real_Object *templ,
@@ -1026,8 +1014,7 @@ void IVP_Environment::simulate_psi(IVP_Time /*psi_time*/){
 }
 
 void IVP_Environment::set_global_collision_tolerance( IVP_DOUBLE tolerance, IVP_DOUBLE gravity_length ){
-    ivp_mindist_settings.set_collision_tolerance( tolerance );
-    // CRACK - lol. according to both IDA and Ghidra, nothing is done with gravity_length
+    ivp_mindist_settings.set_collision_tolerance( tolerance, gravity_length );
 }
 
 IVP_FLOAT IVP_Environment::get_global_collision_tolerance()
