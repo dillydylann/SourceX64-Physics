@@ -80,21 +80,28 @@ protected:
 	//: Note: if the constraint is deactivated, than adding constraints is much faster
 
 	void recalc_storage_size();
+	void sort_constraints();
+	//: moves all constraints without any degrees of freedom to the end of the list
+
 	int							m_n_iterations;
 	int							m_size_of_all_vmq_storages;
 	hk_Array<hk_Constraint*> 	m_constraints;
 	hk_Array<hk_Rigid_Body*>	m_bodies;
-	bool						m_is_active;
 
 private:
-	void* m_client_data;
 	int m_minErrorTicks;
 	int m_errorCount;
 	int m_penetrationCount;
 	struct penetratepair_t m_penetrationPairs[4];
 	float m_errorTolerance;
-	bool m_errorThisTick;
+
+protected:
+	bool						m_is_active;
+
+private:
 	bool m_needsSort;
+	hk_real m_errorThisTick; // largest squared error reported in this PSI
+	void* m_client_data;
 };
 
 //#include <hk_physics/constraint/local_constraint_system/local_constraint_system.inl>
