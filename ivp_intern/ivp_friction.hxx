@@ -187,6 +187,7 @@ protected:
     int has_negative_pull_since;   //0 means inactive, n>1 means negative since n-1 PSIs, -n>0 means has positive value since n PSIs
     IVP_Time last_time_of_recalc_friction_s_vals; // move to friction system
     IVP_U_Float_Point last_contact_point_ws;
+    IVP_U_Float_Point last_contact_normal_ws; // surface normal at last recalc_friction_s_vals (tmp_contact_info is short-term memory)
 };
 
 class IVP_Contact_Point: public IVP_Contact_Point_Fast {
@@ -255,6 +256,8 @@ class IVP_Contact_Point: public IVP_Contact_Point_Fast {
     void p_calc_friction_s_PK(const IVP_U_Point *pp, const IVP_Compact_Edge *K, IVP_Cache_Ledge_Point *m_cache_K, IVP_Impact_Solver_Long_Term *info, IVP_U_Float_Point *diff_contact_vec);
 public:
 	const IVP_U_Float_Point *get_contact_point_ws() const { return &last_contact_point_ws; }
+	void get_contact_normal( IVP_U_Float_Point *normal_out ) const { normal_out->set( &last_contact_normal_ws ); }
+	void set_contact_normal( const IVP_U_Float_Point &normal ) { last_contact_normal_ws.set( &normal ); }
     IVP_Synapse_Friction *get_synapse(int i){ return &synapse[i];};
     const IVP_Synapse_Friction *get_synapse(int i) const { return &synapse[i];};
     void recalc_friction_s_vals(); // move on surfaces but keep topologie
