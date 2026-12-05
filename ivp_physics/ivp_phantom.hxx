@@ -9,6 +9,10 @@
 #	include <ivu_set.hxx>
 #endif
 
+#ifndef _IVP_LISTENER_OBJECT_INCLUDED
+#	include <ivp_listener_object.hxx>
+#endif
+
 class IVP_Mindist_Base;
 
 /*********************************************************************
@@ -43,7 +47,17 @@ public:
    *	Description:    if set to IVP_TRUE, only moving objects are checked
    *********************************************************************/
   IVP_BOOL dont_check_for_unmoveables;
-  
+
+  /*********************************************************************
+   *	Name:	    	manage_sleeping_cores
+   *	Default:	IVP_FALSE
+   *	Description:    if set to IVP_TRUE (together with manage_intruding_cores),
+   *                    cores which fall asleep inside the phantom are kept
+   *                    and no core_left_volume()/core_entered_volume() events
+   *                    are fired on sleep/wake
+   *********************************************************************/
+  IVP_BOOL manage_sleeping_cores;
+
   /*********************************************************************
    *	Name:	    	exit_policy_extra_radius  	
    *	Default:	0.5f[m]
@@ -63,8 +77,6 @@ public:
    *    Version Info:   Not implemented yet
    *********************************************************************/
   IVP_FLOAT exit_policy_extra_time;   // def 0.5f[s]
-  
-  IVP_BOOL manage_sleeping_cores;
 
   IVP_Template_Phantom();
 };
@@ -91,7 +103,7 @@ public:
  *	Note:		To access the IVP_Controller_Phantom call
  *			IVP_Real_Object::get_controller_phantom()
  *********************************************************************/
-class IVP_Controller_Phantom {
+class IVP_Controller_Phantom : public IVP_Listener_Object {
   friend class IVP_Mindist_Manager;
 protected:
   IVP_Real_Object *object;
@@ -102,6 +114,7 @@ protected:
     IVP_VHash_Store *mindist_object_counter;
     IVP_VHash_Store *mindist_core_counter;
   IVP_U_Set_Active<IVP_Core> *set_of_cores;   // optional set of objects
+  IVP_U_Set<IVP_Core> *set_of_sleeping_cores;   // optional set of cores which fell asleep inside the phantom
   IVP_Time time_of_last_set_transformation;
 
   friend class IVP_Real_Object;
@@ -110,25 +123,29 @@ protected:
   // functions called by the collision detection engine
   void mindist_entered_volume(class IVP_Mindist *mindist);
   void mindist_left_volume(class IVP_Mindist *mindist);
+
+  void add_sleeping_object(IVP_Real_Object *obj);
+  void remove_sleeping_object(IVP_Real_Object *obj);
+  void fire_event_core_entered_volume(IVP_Core *core);
+  void fire_event_core_left_volume(IVP_Core *core);
+
+  // IVP_Listener_Object, used to track sleeping cores
+  virtual void event_object_deleted( IVP_Event_Object *);
+  virtual void event_object_created( IVP_Event_Object *);
+  virtual void event_object_revived( IVP_Event_Object *);
+  virtual void event_object_frozen ( IVP_Event_Object *);
 public:
   
   IVP_U_Set_Active<IVP_Real_Object> *get_intruding_objects() const { return set_of_objects ; };  // returns NULL if manage_set was IVP_FALSE 
   IVP_U_Set_Active<IVP_Core> *get_intruding_cores() const { return set_of_cores ; };  // returns NULL if manage_set was IVP_FALSE 
   IVP_U_Set_Active<IVP_Mindist_Base> *get_intruding_mindists(){ return &set_of_mindists ; };             // returns mindist
   IVP_Real_Object *get_object() const { return object; };
-  void wake_all_sleeping_objects()
-  {
-      if (object)
-      {
-          object->ensure_in_simulation();
-      }
-      // TODO(mastercoms): what is all?
-  }
-  
+  void wake_all_sleeping_objects();
+
   void add_listener_phantom( IVP_Listener_Phantom *listener);
   void remove_listener_phantom( IVP_Listener_Phantom *listener);
-  
-  ~IVP_Controller_Phantom();   // Note: Has side effect, switches phantom object to real object
+
+  virtual ~IVP_Controller_Phantom();   // Note: Has side effect, switches phantom object to real object
 
   void *client_data; // for use by game code
 };
